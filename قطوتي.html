@@ -1,0 +1,727 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>خطتك التفاعلية لنسف الدهون</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Calm Neutrals (Light Gray, Emerald Green Accent) -->
+    <!-- Application Structure Plan: تم تصميم التطبيق كـ "لوحة تحكم" (Dashboard) تفاعلية. الصفحة الرئيسية (لوحة التحكم) هي الأهم، حيث تعرض الأهداف الرئيسية (سعرات، ماكروز) وتسمح للمستخدم باختيار "اليوم" (الأحد، الاثنين...) لعرض وجبات وتمرين اليوم المحدد ديناميكياً. هذا التصميم موجه نحو المهمة (task-oriented) ويجيب على سؤال "ماذا أفعل اليوم؟". الأقسام الأخرى (الخطة الأسبوعية، دليل الكربوهيدرات، التمارين) تعمل كأقسام مرجعية مفصلة مع عناصر تفاعلية (tabs, accordions) لتنظيم المحتوى. هذا الهيكل أفضل من التقرير الخطي لسهولة الاستخدام اليومي. -->
+    <!-- Visualization & Content Choices: 
+        1. أهداف الماكروز (1400 سعرة، 140ج بروتين..): الهدف: إعلام. الطريقة: بطاقات إحصائيات (HTML/Tailwind). التفاعل: لا يوجد. التبرير: أهداف رئيسية يجب أن تكون واضحة دائماً.
+        2. نسبة الماكروز (40% P, 20% C, 40% F): الهدف: إعلام. الطريقة: رسم بياني دائري (Chart.js/Canvas). التفاعل: تمرير (hover) لإظهار التلميح. التبرير: تمثيل بصري واضح لأساس الحمية.
+        3. خطة اليوم (وجبات + تمرين): الهدف: إعلام/تنظيم. الطريقة: كتل محتوى ديناميكية (JS). التفاعل: اختيار اليوم من قائمة منسدلة (select dropdown). التبرير: هذا هو التفاعل الأساسي، يجعل الخطة قابلة للتنفيذ يومياً.
+        4. خطة الوجبات الأسبوعية الكاملة: الهدف: تنظيم/مرجعي. الطريقة: واجهة تبويبات (Tabs) (HTML/JS). التفاعل: النقر على التبويب (الأحد، الاثنين..). التبرير: تنظيم كمية كبيرة من النصوص بشكل نظيف.
+        5. دليل الكربوهيدرات: الهدف: تنظيم/مرجعي. الطريقة: أقسام أكورديون (HTML/JS) لكل فئة طعام. التفاعل: النقر لفتح/إغلاق القوائم. التبرير: إدارة القوائم المرجعية الطويلة بفاعلية.
+        6. جداول (مقارنة الكربوهيدرات، جدول التمارين): الهدف: مقارنة/تنظيم. الطريقة: جداول (HTML/Tailwind). التبرير: عرض بيانات جدولي واضح.
+        7. الجدول الزمني للنتائج: الهدف: تحفيز. الطريقة: كتل (HTML/Tailwind) بتصميم خط زمني بسيط. التبرير: تحديد توقعات المستخدم.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Readex Pro', 'Inter', sans-serif;
+            background-color: #f9fafb;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        [data-tab-content] {
+            display: none;
+        }
+        [data-tab-content].active {
+            display: block;
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .accordion-button.open + .accordion-content {
+            max-height: 1000px;
+        }
+        .nav-button {
+            transition: all 0.3s;
+        }
+        .nav-button.active {
+            background-color: #10b981;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.2), 0 2px 4px -1px rgba(16, 185, 129, 0.1);
+        }
+        .nav-button:not(.active):hover {
+            background-color: #f0fdf4;
+            color: #065f46;
+        }
+        .day-tab-button {
+            transition: all 0.3s;
+        }
+        .day-tab-button.active {
+            border-color: #10b981;
+            background-color: #ecfdf5;
+            color: #064e3b;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <header class="sticky top-0 z-50 bg-white shadow-md w-full">
+        <nav class="container mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center space-y-2 sm:space-y-0 overflow-x-auto whitespace-nowrap">
+            <h1 class="text-xl sm:text-2xl font-bold text-emerald-700">خطتك التفاعلية</h1>
+            <div class="flex space-x-2 space-x-reverse">
+                <button class="nav-button active" data-tab-target="dashboard">🎯 لوحة التحكم</button>
+                <button class="nav-button" data-tab-target="mealPlan">🍽️ الخطة الغذائية</button>
+                <button class="nav-button" data-tab-target="carbGuide">🍞 دليل الكربوهيدرات</button>
+                <button class="nav-button" data-tab-target="workoutPlan">🏋️‍♀️ خطة التمارين</button>
+                <button class="nav-button" data-tab-target="tips">💡 نصائح ونتائج</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto p-4 sm:p-6">
+
+        <section id="dashboard" data-tab-content class="active">
+            <div class="text-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-900 mb-2">أهلاً بك في خطتك المتكاملة</h2>
+                <p class="text-lg text-gray-600">هذه لوحة تحكمك اليومية. هدفنا هو إعادة تشكيل الجسم (خسارة دهون وبناء عضل) بفاعلية.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-lg shadow-lg border-l-4 border-emerald-500">
+                    <h3 class="text-sm font-medium text-gray-500 uppercase">السعرات الحرارية</h3>
+                    <p class="text-3xl font-bold text-emerald-600">~1400</p>
+                    <p class="text-gray-500">سعرة حرارية يومياً</p>
+                </div>
+                <div class="bg-white p-5 rounded-lg shadow-lg border-l-4 border-blue-500">
+                    <h3 class="text-sm font-medium text-gray-500 uppercase">البروتين</h3>
+                    <p class="text-3xl font-bold text-blue-600">~140 جرام</p>
+                    <p class="text-gray-500">(40% من السعرات)</p>
+                </div>
+                <div class="bg-white p-5 rounded-lg shadow-lg border-l-4 border-yellow-500">
+                    <h3 class="text-sm font-medium text-gray-500 uppercase">الكربوهيدرات</h3>
+                    <p class="text-3xl font-bold text-yellow-600">~70 جرام</p>
+                    <p class="text-gray-500">(20% من السعرات)</p>
+                </div>
+                <div class="bg-white p-5 rounded-lg shadow-lg border-l-4 border-red-500">
+                    <h3 class="text-sm font-medium text-gray-500 uppercase">الدهون</h3>
+                    <p class="text-3xl font-bold text-red-600">~62 جرام</p>
+                    <p class="text-gray-500">(40% من السعرات)</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-2xl font-bold text-gray-900">خطة اليوم</h3>
+                        <select id="daySelector" class="border border-gray-300 rounded-md p-2 text-lg font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="الأحد">الأحد</option>
+                            <option value="الاثنين">الاثنين</option>
+                            <option value="الثلاثاء">الثلاثاء</option>
+                            <option value="الأربعاء">الأربعاء</option>
+                            <option value="الخميس">الخميس</option>
+                            <option value="الجمعة">الجمعة</option>
+                            <option value="السبت">السبت</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div id="todayWorkout" class="bg-emerald-50 p-5 rounded-lg border border-emerald-200">
+                        </div>
+                        <div id="todayMeals" class="bg-gray-50 p-5 rounded-lg border border-gray-200 space-y-4">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-lg shadow-xl">
+                    <h3 class="text-2xl font-bold text-gray-900 text-center mb-4">توزيع الماكروز المستهدف</h3>
+                    <p class="text-center text-gray-600 mb-4">هذا هو أساس حميتك: بروتين عالٍ لترميم العضلات، كربوهيدرات معتدلة للطاقة، ودهون صحية للشبع والهرمونات.</p>
+                    <div class="chart-container">
+                        <canvas id="macroChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="mealPlan" data-tab-content>
+            <h2 class="text-3xl font-bold text-gray-900 mb-2 text-center">الخطة الغذائية الأسبوعية</h2>
+            <p class="text-lg text-gray-600 text-center mb-6">هنا تجد التفاصيل الكاملة لوجباتك لكل يوم. يمكنك استخدام هذا القسم كمرجع لتحضير وجباتك مسبقاً.</p>
+
+            <div class="overflow-x-auto whitespace-nowrap pb-4 mb-4 border-b-2 border-gray-200">
+                <div class="flex space-x-4 space-x-reverse justify-center">
+                    <button class="day-tab-button active" data-day-target="day-الأحد">الأحد</button>
+                    <button class="day-tab-button" data-day-target="day-الاثنين">الاثنين</button>
+                    <button class="day-tab-button" data-day-target="day-الثلاثاء">الثلاثاء</button>
+                    <button class="day-tab-button" data-day-target="day-الأربعاء">الأربعاء</button>
+                    <button class="day-tab-button" data-day-target="day-الخميس">الخميس</button>
+                    <button class="day-tab-button" data-day-target="day-الجمعة">الجمعة</button>
+                    <button class="day-tab-button" data-day-target="day-السبت">السبت</button>
+                </div>
+            </div>
+
+            <div id="mealPlanContainer" class="bg-white p-6 rounded-lg shadow-lg">
+            </div>
+        </section>
+
+        <section id="carbGuide" data-tab-content>
+            <h2 class="text-3xl font-bold text-gray-900 mb-2 text-center">دليل الكربوهيدرات الشامل</h2>
+            <p class="text-lg text-gray-600 text-center mb-6">حميتك تقتصر على 70 جرام كربوهيدرات. هذا الدليل يساعدك على تمييز الأطعمة وفهم تأثيرها على حصتك اليومية.</p>
+
+            <div class="bg-white p-6 rounded-lg shadow-lg mb-6">
+                <h3 class="text-2xl font-bold text-yellow-700 mb-4">مقارنة توضيحية مهمة</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-max text-right border border-gray-200">
+                        <thead class="bg-gray-100 border-b">
+                            <tr>
+                                <th class="p-3">الطعام</th>
+                                <th class="p-3">الكمية</th>
+                                <th class="p-3">الكربوهيدرات</th>
+                                <th class="p-3">نسبته من حميتك (70 جم)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b"><td class="p-3">حبة تمر عادية</td><td class="p-3">1 حبة</td><td class="p-3 font-bold">6 جم</td><td class="p-3">8.5%</td></tr>
+                            <tr class="border-b bg-red-50"><td class="p-3">تمر مجدول كبير</td><td class="p-3">1 حبة</td><td class="p-3 font-bold">18 جم</td><td class="p-3 text-red-600 font-bold">25%</td></tr>
+                            <tr class="border-b bg-red-50"><td class="p-3">ملعقة عسل</td><td class="p-3">1 ملعقة طعام</td><td class="p-3 font-bold">17 جم</td><td class="p-3 text-red-600 font-bold">24%</td></tr>
+                            <tr class="border-b"><td class="p-3">حبة كيوي</td><td class="p-3">1 حبة متوسطة</td><td class="p-3 font-bold">10 جم</td><td class="p-3">14%</td></tr>
+                            <tr class="border-b bg-red-50"><td class="p-3">موزة صغيرة</td><td class="p-3">1 حبة</td><td class="p-3 font-bold">23 جم</td><td class="p-3 text-red-600 font-bold">33%</td></tr>
+                            <tr class="border-b bg-red-100"><td class="p-3">خبز عربي كامل</td><td class="p-3">1 رغيف</td><td class="p-3 font-bold">45 جم</td><td class="p-3 text-red-700 font-bold">64%</td></tr>
+                            <tr class="border-b bg-red-100"><td class="p-3">كوب أرز أبيض</td><td class="p-3">1 كوب مطبوخ</td><td class="p-3 font-bold">45 جم</td><td class="p-3 text-red-700 font-bold">64%</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">قوائم الكربوهيدرات (انقر للفتح)</h3>
+                    <div class="space-y-2">
+                        <div class="border rounded-md">
+                            <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                                <span>🍓 التمور والفواكه</span>
+                                <span>+</span>
+                            </button>
+                            <div class="accordion-content p-4 border-t">
+                                <ul class="list-disc list-inside space-y-1">
+                                    <li>تمر عادي: 1 حبة = 6 جم</li>
+                                    <li>تمر مجدول كبير: 1 حبة = 18 جم</li>
+                                    <li>تين مجفف: 1 حبة = 13 جم</li>
+                                    <li>كيوي: 1 حبة = 10 جم</li>
+                                    <li>فراولة: 1 كوب = 12 جم</li>
+                                    <li>بطيخ: 1 كوب = 11 جم</li>
+                                    <li class="font-bold text-red-600">موزة صغيرة: 1 حبة = 23 جم</li>
+                                    <li class="font-bold text-red-600">تفاحة: 1 حبة = 25 جم</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="border rounded-md">
+                            <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                                <span>🍞 الخبز والأرز والحبوب</span>
+                                <span>+</span>
+                            </button>
+                            <div class="accordion-content p-4 border-t">
+                                <ul class="list-disc list-inside space-y-1">
+                                    <li class="font-bold text-red-600">خبز عربي كامل: 1 رغيف = 45 جم</li>
+                                    <li>خبز عربي: ربع رغيف = 11-12 جم</li>
+                                    <li>خبز توست: 1 شريحة = 13-15 جم</li>
+                                    <li class="font-bold text-red-600">أرز أبيض مطبوخ: 1 كوب = 45 جم</li>
+                                    <li>أرز أبيض مطبوخ: ربع كوب = 11 جم</li>
+                                    <li>شوفان: نصف كوب جاف = 27 جم</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="border rounded-md">
+                            <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                                <span>🥛 منتجات الألبان</span>
+                                <span>+</span>
+                            </button>
+                            <div class="accordion-content p-4 border-t">
+                                <ul class="list-disc list-inside space-y-1">
+                                    <li class="font-bold text-green-600">جبن شيدر/موزاريلا: 30 جم = أقل من 1 جم</li>
+                                    <li class="font-bold text-green-600">جبن قريش: 1 كوب = 6 جم</li>
+                                    <li class="font-bold text-green-600">لبنة: 100 جم = 4-6 جم</li>
+                                    <li class="font-bold text-green-600">زبادي يوناني (بدون سكر): 170 جم = 6-8 جم</li>
+                                    <li>حليب (أي نوع): 1 كوب = 12 جم</li>
+                                    <li class="font-bold text-red-600">زبادي بالفواكه: 1 كوب = 40-45 جم</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="border rounded-md">
+                            <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                                <span>🥦 الخضروات والبقوليات</span>
+                                <span>+</span>
+                            </button>
+                            <div class="accordion-content p-4 border-t">
+                                <ul class="list-disc list-inside space-y-1">
+                                    <li class="font-bold text-green-600">خيار، خس، طماطم، قرنبيط (كوب) = 4-6 جم</li>
+                                    <li>بروكلي (كوب مطبوخ) = 11 جم</li>
+                                    <li>حمص (نصف كوب) = 22 جم</li>
+                                    <li>فول (نصف كوب) = 20 جم</li>
+                                    <li>عدس (نصف كوب) = 20 جم</li>
+                                    <li class="font-bold text-red-600">بطاطس متوسطة: 1 حبة = 37 جم</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-emerald-50 p-6 rounded-lg shadow-lg border border-emerald-200">
+                    <h3 class="text-xl font-bold text-emerald-800 mb-4">نصائح ذهبية لحساب الكربوهيدرات</h3>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <span class="text-lg text-red-600 ml-3">🚫</span>
+                            <span><strong class="text-gray-900">قاعدة 1:</strong> أي شيء أبيض (خبز، أرز، سكر) = كربوهيدرات عالية جداً.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-lg text-green-600 ml-3">✅</span>
+                            <span><strong class="text-gray-900">قاعدة 2:</strong> البروتينات (لحوم، دجاج، سمك، بيض) = صفر كربوهيدرات.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-lg text-green-600 ml-3">✅</span>
+                            <span><strong class="text-gray-900">قاعدة 3:</strong> الدهون (زيت زيتون، مكسرات، أفوكادو) = كربوهيدرات منخفضة جداً.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-lg text-green-600 ml-3">✅</span>
+                            <span><strong class="text-gray-900">قاعدة 4:</strong> الخضروات الورقية والخضراء = تناول بحرية.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-lg text-red-600 ml-3">🚫</span>
+                            <span><strong class="text-gray-900">قاعدة 5:</strong> الفواكه المجففة والعصائر = كربوهيدرات مركزة جداً، تجنبها.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-lg text-yellow-600 ml-3">⚖️</span>
+                            <span><strong class="text-gray-900">قاعدة 6:</strong> نصف كوب أرز ≈ ربع رغيف خبز ≈ حبتين تمر كبيرة (كل منها ~20-25 جم كربوهيدرات).</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="workoutPlan" data-tab-content>
+            <h2 class="text-3xl font-bold text-gray-900 mb-2 text-center">خطة التمارين الأسبوعية</h2>
+            <p class="text-lg text-gray-600 text-center mb-6">التغذية تمثل 70%، والتمارين 30%. هذه الخطة مصممة لحرق الدهون وبناء عضلات لشد الجسم.</p>
+
+            <div class="bg-white p-6 rounded-lg shadow-lg mb-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">الجدول الأسبوعي المبسط</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-max text-right border border-gray-200">
+                        <thead class="bg-gray-100 border-b">
+                            <tr>
+                                <th class="p-3">اليوم</th>
+                                <th class="p-3">النشاط</th>
+                                <th class="p-3">المدة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b"><td class="p-3 font-medium">الأحد</td><td class="p-3">HIIT + بطن</td><td class="p-3">25 دقيقة</td></tr>
+                            <tr class="border-b bg-gray-50"><td class="p-3 font-medium">الاثنين</td><td class="p-3">مقاومة (جسم كامل) + مشي</td><td class="p-3">60 دقيقة</td></tr>
+                            <tr class="border-b"><td class="p-3 font-medium">الثلاثاء</td><td class="p-3">بطن فقط + مشي</td><td class="p-3">40 دقيقة</td></tr>
+                            <tr class="border-b bg-gray-50"><td class="p-3 font-medium">الأربعاء</td><td class="p-3">HIIT + بطن</td><td class="p-3">25 دقيقة</td></tr>
+                            <tr class="border-b"><td class="p-3 font-medium">الخميس</td><td class="p-3">مقاومة (جسم كامل) + مشي</td><td class="p-3">60 دقيقة</td></tr>
+                            <tr class="border-b bg-gray-50"><td class="p-3 font-medium">الجمعة</td><td class="p-3">HIIT (اختياري) + بطن</td><td class="p-3">25 دقيقة</td></tr>
+                            <tr class="border-b"><td class="p-3 font-medium">السبت</td><td class="p-3">مشي خفيف أو راحة تامة</td><td class="p-3">30 دقيقة</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="border rounded-md bg-white shadow-sm">
+                    <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                        <span>🔥 تمارين HIIT (لحرق الدهون) - 3 مرات أسبوعياً</span>
+                        <span>+</span>
+                    </button>
+                    <div class="accordion-content p-4 border-t">
+                        <p class="mb-2">المدة: 15-20 دقيقة. كرر الدورة 3-4 جولات.</p>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>Jumping jacks - 40 ثانية</li>
+                            <li>راحة - 20 ثانية</li>
+                            <li>High knees - 40 ثانية</li>
+                            <li>راحة - 20 ثانية</li>
+                            <li>Burpees (مبسط) - 40 ثانية</li>
+                            <li>راحة - 20 ثانية</li>
+                            <li>Mountain climbers - 40 ثانية</li>
+                            <li>راحة - 20 ثانية</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="border rounded-md bg-white shadow-sm">
+                    <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                        <span>💪 تمارين البطن المستهدفة - يومياً</span>
+                        <span>+</span>
+                    </button>
+                    <div class="accordion-content p-4 border-t">
+                        <p class="mb-2">المدة: 10 دقائق. كرر الدورة مرتين.</p>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>Plank - 45 ثانية</li>
+                            <li>Leg drops - 15 تكرار</li>
+                            <li>Mountain climbers - 30 ثانية</li>
+                            <li>Bicycle crunches - 20 تكرار</li>
+                            <li>Russian twists - 20 تكرار</li>
+                            <li>Hip lifts - 15 تكرار</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="border rounded-md bg-white shadow-sm">
+                    <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                        <span>🏋️‍♀️ تمارين المقاومة (لبناء العضل) - 2-3 مرات أسبوعياً</span>
+                        <span>+</span>
+                    </button>
+                    <div class="accordion-content p-4 border-t">
+                        <p class="mb-2">المدة: 30-40 دقيقة. (3 مجموعات × 12 تكرار).</p>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>Squats - 3 × 12</li>
+                            <li>Lunges - 3 × 10 لكل رجل</li>
+                            <li>Push-ups (على الركبتين أو كاملة) - 3 × 8-12</li>
+                            <li>Glute bridges - 3 × 15</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="border rounded-md bg-white shadow-sm">
+                    <button class="accordion-button w-full text-right p-4 font-semibold bg-gray-50 hover:bg-gray-100 flex justify-between items-center">
+                        <span>🚶‍♀️ المشي (NEAT) - يومياً</span>
+                        <span>+</span>
+                    </button>
+                    <div class="accordion-content p-4 border-t">
+                        <p class="mb-2">هذا حاسم لزيادة الحرق بدون إرهاق.</p>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>الهدف: 30-45 دقيقة</li>
+                            <li>أو: 8,000 - 10,000 خطوة يومياً</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <section id="tips" data-tab-content>
+            <h2 class="text-3xl font-bold text-gray-900 mb-2 text-center">الجدول الزمني والنصائح الذهبية</h2>
+            <p class="text-lg text-gray-600 text-center mb-6">الصبر والاتساق هما المفتاح. هدفك هو "إعادة تشكيل الجسم"، وهذا يختلف عن "خسارة الوزن".</p>
+
+            <div class="bg-white p-6 rounded-lg shadow-lg mb-6">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">الجدول الزمني الواقعي للنتائج</h3>
+                <div class="relative">
+                    <div class="absolute left-1/2 h-full w-1 bg-gray-200" style="transform: translateX(-50%);"></div>
+                    <div class="space-y-8">
+                        <div class="flex items-center">
+                            <div class="w-1/2 pr-8 text-left">
+                                <div class="bg-emerald-100 p-4 rounded-lg shadow">
+                                    <h4 class="font-bold text-emerald-800">أسبوعان</h4>
+                                    <p class="text-sm text-emerald-700">شعور بخفة، طاقة أفضل، انتفاخ أقل.</p>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white font-bold z-10">2</div>
+                            <div class="w-1/2 pl-8"></div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-1/2 pr-8"></div>
+                            <div class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white font-bold z-10">4</div>
+                            <div class="w-1/2 pl-8 text-right">
+                                <div class="bg-emerald-100 p-4 rounded-lg shadow">
+                                    <h4 class="font-bold text-emerald-800">4 أسابيع</h4>
+                                    <p class="text-sm text-emerald-700">خسارة 1-2 كجم، نزول 2-3 سم من محيط الخصر.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-1/2 pr-8 text-left">
+                                <div class="bg-emerald-100 p-4 rounded-lg shadow">
+                                    <h4 class="font-bold text-emerald-800">8 أسابيع</h4>
+                                    <p class="text-sm text-emerald-700">خسارة 2-4 كجم، بطن أكثر تسطحاً، عضلات أوضح.</p>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white font-bold z-10">8</div>
+                            <div class="w-1/2 pl-8"></div>
+                        </div>
+                        <div class="flex items-center">
+                             <div class="w-1/2 pr-8"></div>
+                            <div class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white font-bold z-10">12</div>
+                            <div class="w-1/2 pl-8 text-right">
+                                <div class="bg-emerald-100 p-4 rounded-lg shadow">
+                                    <h4 class="font-bold text-emerald-800">12 أسبوع</h4>
+                                    <p class="text-sm text-emerald-700">خسارة 4-5 كجم، بطن مسطح مع خطوط عضلية.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">نصائح حاسمة للنجاح</h3>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <span class="text-lg ml-3">📏</span>
+                            <div>
+                                <strong class="text-gray-900">قِس التقدم بذكاء (ليس بالميزان)</strong>
+                                <p class="text-sm text-gray-600">العضلات أثقل من الدهون. اعتمدي على <strong class="text-emerald-700">محيط الخصر</strong>، صور قبل/بعد، ومقاسات الملابس. قد يثبت وزنك لكن شكلك يتغير.</p>
+                            </div>
+                        </li>
+                         <li class="flex items-start">
+                            <span class="text-lg ml-3">🧘‍♀️</span>
+                            <div>
+                                <strong class="text-gray-900">إدارة التوتر (الكورتيزول)</strong>
+                                <p class="text-sm text-gray-600">هرمون التوتر (الكورتيزول) يخزن الدهون في البطن مباشرة. <strong class="text-emerald-700">النوم الكافي (7-9 ساعات)</strong> والتأمل (5 دقائق) أهم من تمرين إضافي.</p>
+                            </div>
+                        </li>
+                         <li class="flex items-start">
+                            <span class="text-lg ml-3">💧</span>
+                            <div>
+                                <strong class="text-gray-900">الماء والاتساق</strong>
+                                <p class="text-sm text-gray-600">اشربي 2-3 لتر ماء يومياً. الالتزام بنسبة 80% أفضل من المثالية 100% لمدة أسبوع ثم التوقف.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                <div class="bg-red-50 p-6 rounded-lg shadow-lg border border-red-200">
+                    <h3 class="text-xl font-bold text-red-800 mb-4">لماذا تتركز الدهون في البطن؟</h3>
+                    <p class="text-gray-700 mb-4">لا يمكن حرق دهون منطقة واحدة. الجسم يحرق الدهون من كل مكان، والبطن هي آخر منطقة عند أغلب النساء بسبب:</p>
+                    <ul class="list-disc list-inside space-y-2 text-gray-700">
+                        <li>الجينات والهرمونات.</li>
+                        <li><strong class="text-red-700">الكورتيزول (التوتر وقلة النوم)</strong> - هو عدوك الأول.</li>
+                        <li>ضعف عضلات البطن (لهذا نقوم بتمارين البطن).</li>
+                        <li>احتباس السوائل (قلة شرب الماء).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            const mealPlans = {
+                "الأحد": {
+                    "الفطور": "2 بيضة مسلوقة، 100ج جبن قريش، ربع أفوكادو، خضروات ورقية (323 سعرة)",
+                    "سناك 1": "1 سكوب بروتين شيك مع ماء (130 سعرة)",
+                    "الغداء": "120ج صدر دجاج، سلطة خضراء بملعقة زيت زيتون، كوب بروكلي (380 سعرة)",
+                    "سناك 2": "1 علبة زبادي يوناني (160ج)، 15ج لوز (172 سعرة)",
+                    "العشاء": "150ج سمك فيليه، نصف كوب عدس، كوب قرنبيط مشوي، 1 ملعقة طحينة (395 سعرة)",
+                    "المجموع": "1400 سعرة | 148ج بروتين | 67ج كربوهيدرات | 58ج دهون"
+                },
+                "الاثنين": {
+                    "الفطور": "شكشوكة (2 بيضة)، 100ج لبنة قليلة الدسم، خيار وطماطم (340 سعرة)",
+                    "سناك 1": "30 جرام مكسرات مشكلة (170 سعرة)",
+                    "الغداء": "120ج لحم بقري مفروم، سلطة يونانية بملعقة زيت زيتون (400 سعرة)",
+                    "سناك 2": "1 سكوب بروتين شيك (130 سعرة)",
+                    "العشاء": "150ج صدر دجاج، تبولة كينوا (نصف كوب كينوا) بملعقة زيت زيتون (360 سعرة)",
+                    "المجموع": "1400 سعرة | 135ج بروتين | 65ج كربوهيدرات | 63ج دهون"
+                },
+                "الثلاثاء": {
+                    "الفطور": "3 بيضات مخفوقة بالسبانخ و 30ج جبن موزاريلا، ربع أفوكادو (330 سعرة)",
+                    "سناك 1": "1 علبة زبادي يوناني (160ج)، 15ج لوز (172 سعرة)",
+                    "الغداء": "علبة تونة كبيرة (150ج)، سلطة نيسواز بملعقة زيت زيتون (420 سعرة)",
+                    "سناك 2": "1 سكوب بروتين شيك (130 سعرة)",
+                    "العشاء": "150ج سمك سلمون مشوي، كوب كوسة مشوية، سلطة خضراء (350 سعرة)",
+                    "المجموع": "1402 سعرة | 145ج بروتين | 48ج كربوهيدرات | 66ج دهون"
+                },
+                "الأربعاء": {
+                    "الفطور": "نصف كوب شوفان مع ماء + 1 سكوب بروتين + 1 ملعقة بذور شيا (350 سعرة)",
+                    "سناك 1": "100ج جبن قريش + خيار (160 سعرة)",
+                    "الغداء": "150ج صدر دجاج، 'أرز' قرنبيط، نصف كوب فاصوليا حمراء، سلطة بملعقة زيت زيتون (400 سعرة)",
+                    "سناك 2": "2 بيضة مسلوقة (100 سعرة)",
+                    "العشاء": "120ج ستيك بقري، كوب بروكلي، نصف حبة بطاطس حلوة صغيرة (70ج) (390 سعرة)",
+                    "المجموع": "1400 سعرة | 142ج بروتين | 70ج كربوهيدرات | 58ج دهون"
+                },
+                "الخميس": {
+                    "الفطور": "2 بيضة مسلوقة، 100ج جبن قريش، ربع أفوكادو، خضروات ورقية (323 سعرة)",
+                    "سناك 1": "1 سكوب بروتين شيك مع ماء (130 سعرة)",
+                    "الغداء": "120ج صدر دجاج، سلطة خضراء بملعقة زيت زيتون، كوب بروكلي (380 سعرة)",
+                    "سناك 2": "1 علبة زبادي يوناني (160ج)، 15ج لوز (172 سعرة)",
+                    "العشاء": "150ج سمك فيليه (هامور)، نصف كوب عدس، كوب قرنبيط مشوي، 1 ملعقة طحينة (395 سعرة)",
+                    "المجموع": "1400 سعرة | 148ج بروتين | 67ج كربوهيدرات | 58ج دهون"
+                },
+                "الجمعة": {
+                    "الفطور": "شكشوكة (2 بيضة)، 100ج لبنة قليلة الدسم، خيار وطماطم (340 سعرة)",
+                    "سناك 1": "30 جرام مكسرات مشكلة (170 سعرة)",
+                    "الغداء": "120ج لحم بقري مفروم، سلطة يونانية بملعقة زيت زيتون (400 سعرة)",
+                    "سناك 2": "1 سكوب بروتين شيك (130 سعرة)",
+                    "العشاء": "150ج صدر دجاج، تبولة كينوا (نصف كوب كينوا) بملعقة زيت زيتون (360 سعرة)",
+                    "المجموع": "1400 سعرة | 135ج بروتين | 65ج كربوهيدرات | 63ج دهون"
+                },
+                "السبت": {
+                    "الفطور": "100ج فول مدمس بملعقة زيت زيتون، 1 بيضة مسلوقة، جرجير وطماطم (300 سعرة)",
+                    "سناك 1": "1 علبة زبادي يوناني (160ج) + 15ج لوز (172 سعرة)",
+                    "الغداء": "علبة تونة كبيرة (150ج)، سلطة نيسواز بملعقة زيت زيتون (420 سعرة)",
+                    "سناك 2": "1 سكوب بروتين شيك (130 سعرة)",
+                    "العشاء": "وجبة مفتوحة: 150ج شيش طاووق، نصف رغيف خبز أسمر صغير، سلطة (380 سعرة)",
+                    "المجموع": "1402 سعرة | 130ج بروتين | 70ج كربوهيدرات | 60ج دهون"
+                }
+            };
+
+            const workoutSchedule = {
+                "الأحد": { "title": "HIIT + بطن", "details": "15-20 دقيقة HIIT، 10 دقائق تمارين بطن.", "duration": "25 دقيقة" },
+                "الاثنين": { "title": "مقاومة + مشي", "details": "30-40 دقيقة تمارين مقاومة (جسم كامل)، 30 دقيقة مشي.", "duration": "60 دقيقة" },
+                "الثلاثاء": { "title": "بطن + مشي", "details": "10 دقائق تمارين بطن، 30-45 دقيقة مشي.", "duration": "40-55 دقيقة" },
+                "الأربعاء": { "title": "HIIT + بطن", "details": "15-20 دقيقة HIIT، 10 دقائق تمارين بطن.", "duration": "25 دقيقة" },
+                "الخميس": { "title": "مقاومة + مشي", "details": "30-40 دقيقة تمارين مقاومة (جسم كامل)، 30 دقيقة مشي.", "duration": "60 دقيقة" },
+                "الجمعة": { "title": "HIIT (اختياري) + بطن", "details": "15-20 دقيقة HIIT (إذا رغبت)، 10 دقائق تمارين بطن.", "duration": "25 دقيقة" },
+                "السبت": { "title": "راحة أو مشي خفيف", "details": "راحة تامة أو 30 دقيقة مشي خفيف.", "duration": "30 دقيقة" }
+            };
+            
+            const daysOfWeek = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+            const today = new Date().getDay();
+            const todayName = daysOfWeek[today];
+            
+            const daySelector = document.getElementById('daySelector');
+            const todayWorkoutEl = document.getElementById('todayWorkout');
+            const todayMealsEl = document.getElementById('todayMeals');
+            
+            daySelector.value = todayName;
+            
+            function updateDashboard(day) {
+                const workout = workoutSchedule[day];
+                const meals = mealPlans[day];
+                
+                todayWorkoutEl.innerHTML = `
+                    <h4 class="text-xl font-bold text-emerald-800 mb-2">🏋️‍♀️ تمرين اليوم (${day})</h4>
+                    <p class="text-lg font-semibold text-emerald-700">${workout.title}</p>
+                    <p class="text-gray-600 text-sm mt-1">${workout.details}</p>
+                    <p class="text-gray-700 font-medium mt-2">المدة: ${workout.duration}</p>
+                `;
+                
+                todayMealsEl.innerHTML = `
+                    <h4 class="text-xl font-bold text-gray-800 mb-3">🍽️ وجبات اليوم (${day})</h4>
+                    <div class="space-y-2 text-sm">
+                        <p><strong class="text-gray-600">الفطور:</strong> ${meals["الفطور"]}</p>
+                        <p><strong class="text-gray-600">سناك 1:</strong> ${meals["سناك 1"]}</p>
+                        <p><strong class="text-gray-600">الغداء:</strong> ${meals["الغداء"]}</p>
+                        <p><strong class="text-gray-600">سناك 2:</strong> ${meals["سناك 2"]}</p>
+                        <p><strong class="text-gray-600">العشاء:</strong> ${meals["العشاء"]}</p>
+                        <p class="font-bold text-gray-700 mt-2 pt-2 border-t">${meals["المجموع"]}</p>
+                    </div>
+                `;
+            }
+            
+            daySelector.addEventListener('change', (e) => updateDashboard(e.target.value));
+            updateDashboard(todayName);
+
+            const ctx = document.getElementById('macroChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['بروتين (40%)', 'كربوهيدرات (20%)', 'دهون (40%)'],
+                    datasets: [{
+                        data: [40, 20, 40],
+                        backgroundColor: ['#059669', '#f59e0b', '#ef4444'],
+                        borderColor: '#f9fafb',
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    family: "'Readex Pro', sans-serif",
+                                    size: 14
+                                }
+                            }
+                        },
+                        tooltip: {
+                            bodyFont: {
+                                family: "'Readex Pro', sans-serif"
+                            },
+                            titleFont: {
+                                family: "'Readex Pro', sans-serif"
+                            }
+                        }
+                    }
+                }
+            });
+
+            const mainTabs = document.querySelectorAll('.nav-button[data-tab-target]');
+            const tabContents = document.querySelectorAll('[data-tab-content]');
+            
+            mainTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    mainTabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    
+                    const targetId = tab.getAttribute('data-tab-target');
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === targetId) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+
+            const dayTabs = document.querySelectorAll('.day-tab-button[data-day-target]');
+            const mealPlanContainer = document.getElementById('mealPlanContainer');
+
+            function updateMealPlanTab(day) {
+                dayTabs.forEach(t => t.classList.remove('active'));
+                document.querySelector(`.day-tab-button[data-day-target="day-${day}"]`).classList.add('active');
+                
+                const meals = mealPlans[day];
+                mealPlanContainer.innerHTML = `
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4">وجبات يوم ${day}</h3>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-gray-50 rounded-md border">
+                            <h4 class="font-semibold text-lg">الفطور</h4>
+                            <p class="text-gray-700">${meals["الفطور"]}</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-md border">
+                            <h4 class="font-semibold text-lg">سناك 1</h4>
+                            <p class="text-gray-700">${meals["سناك 1"]}</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-md border">
+                            <h4 class="font-semibold text-lg">الغداء</h4>
+                            <p class="text-gray-700">${meals["الغداء"]}</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-md border">
+                            <h4 class="font-semibold text-lg">سناك 2</h4>
+                            <p class="text-gray-700">${meals["سناك 2"]}</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-md border">
+                            <h4 class="font-semibold text-lg">العشاء</h4>
+                            <p class="text-gray-700">${meals["العشاء"]}</p>
+                        </div>
+                        <div class="p-4 bg-emerald-50 rounded-md border border-emerald-200">
+                            <h4 class="font-bold text-lg text-emerald-800">المجموع اليومي</h4>
+                            <p class="text-emerald-700 font-medium">${meals["المجموع"]}</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            dayTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const targetDay = tab.getAttribute('data-day-target').replace('day-', '');
+                    updateMealPlanTab(targetDay);
+                });
+            });
+            
+            updateMealPlanTab('الأحد');
+
+            const accordionButtons = document.querySelectorAll('.accordion-button');
+            accordionButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const isOpen = button.classList.toggle('open');
+                    const icon = button.querySelector('span:last-child');
+                    icon.textContent = isOpen ? '−' : '+';
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
